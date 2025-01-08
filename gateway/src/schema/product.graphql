@@ -1,0 +1,28 @@
+import { buildSchema } from "graphql";
+
+const schema = buildSchema(`
+    type Product {
+        _id: ID!
+        name: String!
+        price: Float!
+        quantity: Int!
+    }
+
+    input CreateProductInput {
+        name: String!
+        price: Float!
+    }
+
+    type Query {
+        product(id: ID!): Product
+        products: [Product]
+    }
+
+    type Mutation {
+        createProduct(input: CreateProductInput!): Product
+        updateProduct(id: ID!, name: String!, price: Float!): Product
+        deleteProduct(id: ID!): Product
+    }
+`);
+
+export { schema };
