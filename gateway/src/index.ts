@@ -9,6 +9,7 @@ import { userTypeDefs } from "./schema/user.schema";
 import { productTypeDefs } from "./schema/product.schema";
 import { orderTypeDefs } from "./schema/order.schema";
 import  productResolvers  from "./resolvers/product.resolver";
+import  orderResolvers  from "./resolvers/order.resolver";
 import { ErrorHandler } from "./utils/errorHandler";
 
 async function startApolloServer() {
@@ -17,7 +18,7 @@ async function startApolloServer() {
 
   const server = new ApolloServer({
     typeDefs: [userTypeDefs, productTypeDefs, orderTypeDefs],
-    resolvers: [productResolvers],
+    resolvers: [productResolvers, orderResolvers],
     plugins: [
       ApolloServerPluginDrainHttpServer({ httpServer }),
     ],
