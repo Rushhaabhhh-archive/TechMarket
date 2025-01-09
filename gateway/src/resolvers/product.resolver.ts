@@ -1,23 +1,50 @@
-import { ProductService } from "../services/product.service";  
+import  ProductService  from "../services/product.service";
+import { ErrorHandler } from "../utils/errorHandler";
+import { IProduct, ICreateProductInput, IUpdateProductInput } from '../types';
 
 const productResolvers = {
   Query: {
-    product: async (_: any, { id }: { id: string }) => {
-      return await ProductService.getById({ id });
+    product: async (_: unknown, { id }: { id: string }): Promise<IProduct | null> => {
+      try {
+        return await ProductService.getById({ id });
+      } catch (error) {
+        ErrorHandler.handleError(error);
+        return null;
+      }
     },
-    products: async () => {
-      return await ProductService.getAll();
+    products: async (): Promise<IProduct[]> => {
+      try {
+        return await ProductService.getAll();
+      } catch (error) {
+        ErrorHandler.handleError(error);
+        return [];
+      }
     },
   },
   Mutation: {
-    createProduct: async (_: any, { input }: { input: { name: string; price: number; quantity: number } }) => {
-      return await ProductService.post({ input });
+    createProduct: async (_: unknown, { input }: { input: ICreateProductInput }): Promise<IProduct | null> => {
+      try {
+        return await ProductService.create({ input });
+      } catch (error) {
+        ErrorHandler.handleError(error);
+        return null;
+      }
     },
-    updateProduct: async (_: any, { id, name, price }: { id: string; name: string; price: number }) => {
-      return await ProductService.update({ id, name, price });
+    updateProduct: async (_: unknown, args: IUpdateProductInput): Promise<IProduct | null> => {
+      try {
+        return await ProductService.update(args);
+      } catch (error) {
+        ErrorHandler.handleError(error);
+        return null;
+      }
     },
-    deleteProduct: async (_: any, { id }: { id: string }) => {
-      return await ProductService.delete({ id });
+    deleteProduct: async (_: unknown, { id }: { id: string }): Promise<IProduct | null> => {
+      try {
+        return await ProductService.delete({ id });
+      } catch (error) {
+        ErrorHandler.handleError(error);
+        return null;
+      }
     },
   },
 };
