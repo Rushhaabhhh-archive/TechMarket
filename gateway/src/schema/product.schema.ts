@@ -1,6 +1,7 @@
-import { buildSchema } from "graphql";
+import { gql } from 'apollo-server-express';
 
-const schema = buildSchema(`
+// GraphQL Type Definitions
+export const productTypeDefs = gql`
     type Product {
         _id: ID!
         name: String!
@@ -11,6 +12,7 @@ const schema = buildSchema(`
     input CreateProductInput {
         name: String!
         price: Float!
+        quantity: Int!
     }
 
     type Query {
@@ -23,6 +25,5 @@ const schema = buildSchema(`
         updateProduct(id: ID!, name: String!, price: Float!): Product
         deleteProduct(id: ID!): Product
     }
-`);
+`;
 
-export { schema };

@@ -1,19 +1,37 @@
-import express from 'express';
-import { ApolloServer } from '@apollo/server';
+import cors from "cors";
+import express from "express";
+import bodyParser from "body-parser";
+import { ApolloServer } from "@apollo/server";
+import { expressMiddleware } from "@apollo/server/express4";
+
+import { userTypeDefs } from "./schema/user.schema";
+import { productTypeDefs } from "./schema/product.schema";
+import { orderTypeDefs } from "./schema/order.schema";
+import  productResolvers  from "./resolvers/product.resolver";
 
 
 async function startApolloServer() {
+  const app = express();
+
   const server = new ApolloServer({
-    typeDefs,
-    resolvers,
+    typeDefs: [userTypeDefs, productTypeDefs, orderTypeDefs],
+    resolvers : [productResolvers],
   });
 
   await server.start();
+  app.use(express.json());
 
-  const app = express();
+  app.use(
+    "/graphql",
+    cors(),
+    bodyParser.json(), 
+    expressMiddleware(server)
+  );
 
-  await new Promise<void>(resolve => app.listen({ port: 4000 }, resolve));
-  console.log(`🚀 Server ready at http://localhost:4000${server.graphqlPath}`);
+  const PORT = 4000;
+  app.listen(PORT, () => {
+    console.log(`🚀 Server ready at http://localhost:${PORT}/graphql`);
+  });
 }
 
 startApolloServer();

@@ -1,6 +1,6 @@
-import { buildSchema } from "graphql";
+import { gql } from 'apollo-server-express';
 
-const schema = buildSchema(`
+export const userTypeDefs = gql`
     type User {
         _id: ID!
         name: String!
@@ -27,6 +27,4 @@ const schema = buildSchema(`
         updateUser(id: ID!, name: String!, email: String!): User
         deleteUser(id: ID!): User
     }
-`);
-
-export { schema };
+`;
