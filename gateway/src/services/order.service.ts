@@ -1,8 +1,11 @@
 import axios, { AxiosInstance, AxiosError } from "axios";
+
 import { IOrder, ICreateOrderInput } from '../types';
+import { KafkaEventBus } from "../../../libs/kafka/eventbus";
 
 class OrderService {
   private client: AxiosInstance;
+  private eventBus: KafkaEventBus;
 
   constructor() {
     this.client = axios.create({
@@ -11,6 +14,12 @@ class OrderService {
       headers: {
         'Content-Type': 'application/json',
       }
+    });
+
+    this.eventBus = new KafkaEventBus({
+      clientId: 'order-service',
+      brokers: [process.env.KAFKA_BROKER || 'localhost:9092'],
+      groupId: 'order-service-group'
     });
 
     this.client.interceptors.response.use(
@@ -52,6 +61,27 @@ class OrderService {
   async create({ input }: { input: ICreateOrderInput }): Promise<IOrder> {
     try {
       const { data } = await this.client.post('/', input);
+      
+      // Publish order created event
+      await this.eventBus.publish('order.created', {
+        orderId: data.result.id,
+        // userId: input.userId,
+        // products: input.products,
+        // total: input.total,
+        status: 'created',
+        timestamp: new Date().toISOString()
+      });
+
+      // // Also publish inventory update events for each product
+      // for (const product of input.products) {
+      //   await this.eventBus.publish('inventory.updated', {
+      //     productId: product.id,
+      //     quantity: -product.quantity, // negative because it's a reduction
+      //     orderId: data.result.id,
+      //     timestamp: new Date().toISOString()
+      //   });
+      // }
+
       return data.result;
     } catch (error) {
       const axiosError = error as AxiosError;
@@ -62,6 +92,12 @@ class OrderService {
   async update({ id, quantity, total }: { id: string; quantity: number; total: number }): Promise<IOrder> {
     try {
       const { data } = await this.client.put(`/${id}`, { quantity, total });
+      await this.eventBus.publish('order.updated', {
+        orderId: id,
+        quantity,
+        total,
+        timestamp: new Date().toISOString()
+      });
       return data.result;
     } catch (error) {
       const axiosError = error as AxiosError;
@@ -72,6 +108,10 @@ class OrderService {
   async delete({ id }: { id: string }): Promise<IOrder> {
     try {
       const { data } = await this.client.delete(`/${id}`);
+      await this.eventBus.publish('order.deleted', {
+        orderId: id,
+        timestamp: new Date().toISOString()
+      });
       return data.result;
     } catch (error) {
       const axiosError = error as AxiosError;
@@ -79,5 +119,5 @@ class OrderService {
     }
   }
 }
-
+  
 export default new OrderService();

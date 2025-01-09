@@ -1,8 +1,11 @@
 import axios, { AxiosInstance, AxiosError } from "axios";
+
+import { KafkaEventBus } from "../../../libs/kafka/eventbus";
 import { IProduct, ICreateProductInput, IUpdateProductInput } from '../types';
 
 class ProductService {
   private client: AxiosInstance;
+  private eventBus: KafkaEventBus;
 
   constructor() {
     this.client = axios.create({
@@ -11,6 +14,12 @@ class ProductService {
       headers: {
         'Content-Type': 'application/json',
       }
+    });
+
+    this.eventBus = new KafkaEventBus({
+      clientId: 'product-service',
+      brokers: [process.env.KAFKA_BROKER || 'localhost:9092'],
+      groupId: 'product-service-group'
     });
 
     // Add response interceptor for error handling
@@ -42,16 +51,32 @@ class ProductService {
 
   async create({ input }: { input: ICreateProductInput }): Promise<IProduct> {
     const { data } = await this.client.post('/', input);
+    await this.eventBus.publish('product.created', {
+      productId: data.result.id,
+      name: input.name,
+      price: input.price,
+      timestamp: new Date().toISOString()
+    });
     return data.result;
   }
 
   async update({ id, name, price }: IUpdateProductInput): Promise<IProduct> {
     const { data } = await this.client.put(`/${id}`, { name, price });
+    await this.eventBus.publish('product.updated', {
+      productId: id,
+      name,
+      price,
+      timestamp: new Date().toISOString()
+    });
     return data.result;
   }
 
   async delete({ id }: { id: string }): Promise<IProduct> {
     const { data } = await this.client.delete(`/${id}`);
+    await this.eventBus.publish('product.deleted', {
+      productId: id,
+      timestamp: new Date().toISOString()
+    });
     return data.result;
   }
 }

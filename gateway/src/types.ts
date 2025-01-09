@@ -41,7 +41,7 @@ export interface IUser {
   
 export interface IRegisterUserInput {
 	username: string;
-	password: string;
+	email: string;
 }
   
 export interface IRegisterUserResult {

@@ -1,8 +1,11 @@
 import axios, { AxiosInstance, AxiosError } from "axios";
+
+import { KafkaEventBus } from "../../../libs/kafka/eventbus";
 import { IUser, IRegisterUserInput, IRegisterUserResult } from '../types';
 
 class UserService {
   private client: AxiosInstance;
+  private eventBus: KafkaEventBus;
 
   constructor() {
     this.client = axios.create({
@@ -12,6 +15,12 @@ class UserService {
         'Content-Type': 'application/json',
       }
     });
+  
+  this.eventBus = new KafkaEventBus({
+      clientId: 'user-service',
+      brokers: [process.env.KAFKA_BROKER || 'localhost:9092'],
+      groupId: 'user-service-group'
+  });
 
     this.client.interceptors.response.use(
       response => response,
@@ -52,6 +61,11 @@ class UserService {
   async register({ input }: { input: IRegisterUserInput }): Promise<IRegisterUserResult> {
     try {
       const { data } = await this.client.post('/auth/register', input);
+      await this.eventBus.publish('user.registered', {
+        userId: data.result.id,
+        email: input.email,
+        timestamp: new Date().toISOString()
+      });
       return data.result;
     } catch (error) {
       const axiosError = error as AxiosError;
@@ -62,6 +76,12 @@ class UserService {
   async update({ id, name, email }: { id: string; name: string; email: string }): Promise<IUser> {
     try {
       const { data } = await this.client.put(`/users/${id}`, { name, email });
+      await this.eventBus.publish('user.updated', {
+        userId: id,
+        name,
+        email,
+        timestamp: new Date().toISOString()
+      });
       return data.result;
     } catch (error) {
       const axiosError = error as AxiosError;
@@ -72,10 +92,15 @@ class UserService {
   async delete({ id }: { id: string }): Promise<IUser> {
     try {
       const { data } = await this.client.delete(`/users/${id}`);
+      await this.eventBus.publish('user.deleted', {
+        userId: id,
+        timestamp: new Date().toISOString()
+      });
       return data.result;
     } catch (error) {
       const axiosError = error as AxiosError;
-      throw new Error(`Error deleting user: ${axiosError.message}`);    }
+      throw new Error(`Error deleting user: ${axiosError.message}`);
+    }
   }
 }
 
