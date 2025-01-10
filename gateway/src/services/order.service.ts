@@ -65,22 +65,21 @@ class OrderService {
       // Publish order created event
       await this.eventBus.publish('order.created', {
         orderId: data.result.id,
-        userId: input.userId,
-        products: input.products,
-        total: input.total,
+        price: data.result.price,
+        quantity: data.result.quantity,
         status: 'created',
         timestamp: new Date().toISOString()
       });
 
       // Also publish inventory update events for each product
-      for (const product of input.products) {
-        await this.eventBus.publish('inventory.updated', {
-          productId: product.id,
-          quantity: -product.quantity, // negative because it's a reduction
-          orderId: data.result.id,
-          timestamp: new Date().toISOString()
-        });
-      }
+      // for (const product of input.product) {
+      //   await this.eventBus.publish('inventory.updated', {
+      //     productId: product.id,
+      //     quantity: -product.quantity, // negative because it's a reduction
+      //     orderId: data.result.id,
+      //     timestamp: new Date().toISOString()
+      //   });
+      // }
 
       return data.result;
     } catch (error) {

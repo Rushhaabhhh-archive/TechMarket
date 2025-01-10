@@ -30,6 +30,7 @@ export interface IOrder {
   
 export interface ICreateOrderInput {
     _id: string;
+    price: number;
     quantity: number;
 }
 
