@@ -1,17 +1,23 @@
 import express from "express";
-import morgan from "morgan";
+import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { validateRequestBody } from "zod-express-middleware";
+import { KafkaEventBus } from "../../../libs/kafka/eventbus";
 import { User } from "./models";
-import bcrypt from "bcryptjs";
 import { signToken } from "./middleware";
 
 const app = express();
 app.use(express.json());
-app.use(morgan("common"));
 
+const eventBus = new KafkaEventBus({
+  clientId: "user-service",
+  brokers: [process.env.KAFKA_BROKER || "localhost:9092"],
+  groupId: "user-service-group",
+});
+
+// Register a new user
 app.post(
-  "/",
+  "/auth/register",
   validateRequestBody(
     z.object({
       username: z.string(),
@@ -21,34 +27,49 @@ app.post(
   async (req, res) => {
     try {
       const { username, password } = req.body;
-      const user = await User.findOne({ username });
-      if (user) {
-        res.status(400).json({ error: "Username already exists" });
+
+      // Check if the username already exists
+      const existingUser = await User.findOne({ username });
+      if (existingUser) {
+        res.status(400).json({ error: "username already exists" });
         return;
       }
-      bcrypt.hash(password, 10, async (err, hash) => {
-        if (err) {
-          res.status(500).json({ error: err.message });
-          return;
-        }
-        try {
-          const newUser = await User.create({ username, password: hash });
-          const token = signToken(newUser.id);
-          res
-            .status(201)
-            .json({ result: { user: newUser, access_token: token } });
-        } catch (e) {
-          res.status(500).json({ error: (e as Error).message });
-          return;
-        }
+
+      // Hash the password
+      const hashedPassword = await bcrypt.hash(password, 10);
+
+      // Create the new user
+      const newUser = await User.create({ username, password: hashedPassword });
+
+      // Generate JWT token
+      const token = signToken(newUser.id);
+
+      // Publish a Kafka event
+      await eventBus.publish("user.registered", {
+        userId: newUser.id,
+        username: newUser.username,
+        timestamp: new Date().toISOString(),
       });
-    } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
+
+      res.status(201).json({ result: { user: newUser, access_token: token } });
+    } catch (error) {
+      res.status(500).json({ error: (error as Error).message });
     }
   }
 );
 
-app.get("/:id", async (req, res) => {
+// Get all users
+app.get("/users", async (req, res) => {
+  try {
+    const users = await User.find({});
+    res.json({ result: users });
+  } catch (error) {
+    res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+// Get a user by ID
+app.get("/users/:id", async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
     if (!user) {
@@ -56,17 +77,68 @@ app.get("/:id", async (req, res) => {
       return;
     }
     res.json({ result: user });
-  } catch (e) {
-    res.status(500).json({ error: (e as Error).message });
+  } catch (error) {
+    res.status(500).json({ error: (error as Error).message });
   }
 });
 
-app.get("/", async (req, res) => {
+// Update a user
+app.put(
+  "/users/:id",
+  validateRequestBody(
+    z.object({
+      username: z.string().optional(),
+      password: z.string().optional(),
+    })
+  ),
+  async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      const user = await User.findByIdAndUpdate(
+        req.params.id,
+        { username, password },
+        { new: true }
+      );
+
+      if (!user) {
+        res.status(404).json({ error: "User not found" });
+        return;
+      }
+
+      // Publish a Kafka event
+      await eventBus.publish("user.updated", {
+        userId: user.id,
+        username: user.username,
+        password: user.password,
+        timestamp: new Date().toISOString(),
+      });
+
+      res.json({ result: user });
+    } catch (error) {
+      res.status(500).json({ error: (error as Error).message });
+    }
+  }
+);
+
+// Delete a user
+app.delete("/users/:id", async (req, res) => {
   try {
-    const users = await User.find({});
-    res.json({ result: users });
-  } catch (e) {
-    res.status(500).json({ error: (e as Error).message });
+    const user = await User.findByIdAndDelete(req.params.id);
+
+    if (!user) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    // Publish a Kafka event
+    await eventBus.publish("user.deleted", {
+      userId: user.id,
+      timestamp: new Date().toISOString(),
+    });
+
+    res.json({ result: user });
+  } catch (error) {
+    res.status(500).json({ error: (error as Error).message });
   }
 });
 

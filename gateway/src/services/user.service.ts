@@ -63,7 +63,8 @@ class UserService {
       const { data } = await this.client.post('/auth/register', input);
       await this.eventBus.publish('user.registered', {
         userId: data.result.id,
-        email: input.email,
+        username: input.username,
+        password: input.password,
         timestamp: new Date().toISOString()
       });
       return data.result;
@@ -73,13 +74,13 @@ class UserService {
     }
   }
 
-  async update({ id, name, email }: { id: string; name: string; email: string }): Promise<IUser> {
+  async update({ id, username, password }: { id: string; username: string; password: string }): Promise<IUser> {
     try {
-      const { data } = await this.client.put(`/users/${id}`, { name, email });
+      const { data } = await this.client.put(`/users/${id}`, { username, password });
       await this.eventBus.publish('user.updated', {
         userId: id,
-        name,
-        email,
+        username,
+        password,
         timestamp: new Date().toISOString()
       });
       return data.result;

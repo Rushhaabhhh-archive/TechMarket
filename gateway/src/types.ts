@@ -36,13 +36,13 @@ export interface ICreateOrderInput {
 
 export interface IUser {
 	_id: string;
-	name: string;
-	email: string;
+	username: string;
+	password: string;
 }
   
 export interface IRegisterUserInput {
 	username: string;
-	email: string;
+	password: string;
 }
   
 export interface IRegisterUserResult {
