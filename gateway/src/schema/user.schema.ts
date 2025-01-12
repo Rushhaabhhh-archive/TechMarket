@@ -3,12 +3,12 @@ import { gql } from 'apollo-server-express';
 export const userTypeDefs = gql`
     type User {
         _id: ID!
-        username: String!
+        email: String!
         password: String!
     }
 
     input RegisterUserInput {
-        username: String!
+        email: String!
         password: String!
     }
 
@@ -24,7 +24,7 @@ export const userTypeDefs = gql`
 
     type Mutation {
         registerUser(input: RegisterUserInput!): RegisterUserResult
-        updateUser(id: ID!, name: String!, email: String!): User
+        updateUser(id: ID!, email: String!, password: String!): User
         deleteUser(id: ID!): User
     }
 `;
