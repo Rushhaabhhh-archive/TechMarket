@@ -2,54 +2,31 @@ version: '3.8'
 
 services:
   kafka:
-    build:
-      context: ./libs/kafka
-      dockerfile: Dockerfile
+    image: confluentinc/cp-kafka:7.5.0
     ports:
       - "9092:9092"
-      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NODE_ID: 1
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
     volumes:
       - kafka_data:/tmp/kraft-combined-logs
     networks:
       - microservices_network
     healthcheck:
-      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      test: ["CMD-SHELL", "echo > /dev/tcp/localhost/9092"]
       interval: 30s
       timeout: 10s
       retries: 3
-
-  users-service:
-    build:
-      context: ./services/users
-      dockerfile: Dockerfile
-    ports:
-      - "3000:3000"
-    environment:
-      - MONGODB_URI=mongodb://mongodb:27017/users
-      - KAFKA_BROKER=kafka:9092
-      - PORT=3000
-      - JWT_SECRET=your_jwt_secret_here
-    depends_on:
-      kafka:
-        condition: service_healthy
-      mongodb:
-        condition: service_started
-    networks:
-      - microservices_network
-
-  gateway:
-    build:
-      context: ./gateway
-      dockerfile: Dockerfile
-    ports:
-      - "4000:4000"
-    environment:
-      - USERS_SERVICE_URL=http://users-service:3000
-      - PORT=4000
-    depends_on:
-      - users-service
-    networks:
-      - microservices_network
 
   mongodb:
     image: mongo:latest
@@ -59,6 +36,85 @@ services:
       - mongodb_data:/data/db
     networks:
       - microservices_network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - USERS_SERVICE_URL=http://users-service:8001
+      - PRODUCTS_SERVICE_URL=http://products-service:8002
+      - ORDERS_SERVICE_URL=http://orders-service:8003
+      - JWT_SECRET=secret_key
+    depends_on:
+      - users-service
+      # - products-service
+      # - orders-service
+    networks:
+      - microservices_network
+
+  users-service:
+    build:
+      context: ./services/users
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      - PORT=8001
+      - MONGO_URI=mongodb://mongodb:27017/users-service
+      - KAFKA_BROKER=kafka:9092
+      - JWT_SECRET=secret_key
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - microservices_network
+
+  # products-service:
+  #   build:
+  #     context: ./services/products
+  #     dockerfile: Dockerfile
+  #   ports:
+  #     - "8002:8002"
+  #   environment:
+  #     - PORT=8002
+  #     - MONGO_URI=mongodb://mongodb:27017/products-service
+  #     - KAFKA_BROKER=kafka:9092
+  #   depends_on:
+  #     mongodb:
+  #       condition: service_healthy
+  #     kafka:
+  #       condition: service_healthy
+  #   networks:
+  #     - microservices_network
+
+  # orders-service:
+    # build:
+    #   context: ./services/orders
+    #   dockerfile: Dockerfile
+    # ports:
+    #   - "8003:8003"
+    # environment:
+    #   - PORT=8003
+    #   - MONGO_URI=mongodb://mongodb:27017/orders-service
+    #   - KAFKA_BROKER=kafka:9092
+    # depends_on:
+    #   mongodb:
+    #     condition: service_healthy
+    #   kafka:
+    #     condition: service_healthy
+    # networks:
+    #   - microservices_network
 
 networks:
   microservices_network:

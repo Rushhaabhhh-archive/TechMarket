@@ -1,10 +1,10 @@
 FROM node:20-alpine
 
-WORKDIR /src
+WORKDIR /app
 
-COPY .package*.json ./
+COPY package*.json ./
 
-RUN npm run build
+RUN npx tsc .p
 
 COPY . . 
 

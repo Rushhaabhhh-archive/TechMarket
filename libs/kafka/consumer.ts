@@ -1,6 +1,5 @@
 import { Consumer, Kafka } from 'kafkajs';
-import { KafkaConfig } from './config';
-import { IConsumer } from './interfaces';
+import { IConsumer, KafkaConfig } from './interfaces';
 
 export class KafkaConsumer implements IConsumer {
     private consumer: Consumer;
