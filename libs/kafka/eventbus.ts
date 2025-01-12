@@ -1,7 +1,7 @@
-import { IEventBus } from './interfaces';
+import { IEventBus, KafkaConfig } from './interfaces';
 import { KafkaProducer } from './producer';
 import { KafkaConsumer } from './consumer';
-import { KafkaConfig, defaultConfig } from './config';
+import defaultConfig  from './config';
 
 export class KafkaEventBus implements IEventBus {
     private producer: KafkaProducer;
@@ -14,18 +14,24 @@ export class KafkaEventBus implements IEventBus {
     }
 
     async publish<T>(topic: string, message: T, retries: number = 3): Promise<void> {
-        let attempt = 0;
-        while (attempt < retries) {
+        let lastError: Error | null = null;
+        
+        for (let attempt = 1; attempt <= retries; attempt++) {
             try {
                 await this.producer.send(topic, message);
                 return;
             } catch (error) {
-                attempt++;
-                console.error(`Publish attempt ${attempt} failed:`, error);
-                if (attempt >= retries) throw error;
-                await new Promise(res => setTimeout(res, 1000 * attempt)); // Exponential backoff
+                lastError = error as Error;
+                console.error(`Publish attempt ${attempt}/${retries} failed:`, error);
+                
+                if (attempt < retries) {
+                    const delay = Math.min(1000 * Math.pow(2, attempt - 1), 10000); // Exponential backoff with max 10s
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
             }
         }
+
+        throw lastError;
     }
 
     async subscribe<T>(topic: string, callback: (message: T) => Promise<void>): Promise<void> {
@@ -35,8 +41,8 @@ export class KafkaEventBus implements IEventBus {
 
     async disconnect(): Promise<void> {
         await Promise.all([
-        this.producer.disconnect(),
-        this.consumer.disconnect()
+            this.producer.disconnect(),
+            this.consumer.disconnect()
         ]);
     }
 }

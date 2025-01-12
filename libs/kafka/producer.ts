@@ -1,6 +1,6 @@
 import { Producer, Kafka } from 'kafkajs';
 
-import { KafkaConfig } from './config';
+import { KafkaConfig } from './interfaces';
 import { IProducer } from './interfaces';
 
 export class KafkaProducer implements IProducer {

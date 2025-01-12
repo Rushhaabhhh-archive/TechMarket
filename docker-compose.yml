@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  kafka:
+    build:
+      context: ./libs/kafka
+      dockerfile: Dockerfile
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    volumes:
+      - kafka_data:/tmp/kraft-combined-logs
+    networks:
+      - microservices_network
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  users-service:
+    build:
+      context: ./services/users
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - MONGODB_URI=mongodb://mongodb:27017/users
+      - KAFKA_BROKER=kafka:9092
+      - PORT=3000
+      - JWT_SECRET=your_jwt_secret_here
+    depends_on:
+      kafka:
+        condition: service_healthy
+      mongodb:
+        condition: service_started
+    networks:
+      - microservices_network
+
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      - USERS_SERVICE_URL=http://users-service:3000
+      - PORT=4000
+    depends_on:
+      - users-service
+    networks:
+      - microservices_network
+
+  mongodb:
+    image: mongo:latest
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - microservices_network
+
+networks:
+  microservices_network:
+    driver: bridge
+
+volumes:
+  kafka_data:
+  mongodb_data:
